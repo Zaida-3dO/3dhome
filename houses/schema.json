@@ -703,7 +703,7 @@
         },
         "slats": {
           "type": "object",
-          "description": "OPTIONAL: where the living-room acoustic slat panel runs on this wall. Read on wall 1 only, by the living-room panel builder (wall 1's room face plus the short step return onto wall 3, at the span's south end). Omit it and the builder keeps its old fixed span, y 353.4 to 707.8. An older engine ignores it.",
+          "description": "OPTIONAL: where the living-room acoustic slat panel runs on this wall. Read on wall 1 only, by the living-room panel builder (wall 1's room face plus the short step return onto wall 3, at the span's south end). Omit it and the panel runs from wall 1's north end to wall 3's north end. An older engine ignores it.",
           "properties": {
             "along": {
               "type": "array",

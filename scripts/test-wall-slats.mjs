@@ -13,8 +13,8 @@
  *      a bad one (not a pair, empty, or off the wall) with a warning, so the
  *      builder falls back to its default rather than losing the panel.
  *   3. The panel builder reads the span from wall 1 -- its north stop and
- *      step are no longer fixed numbers -- and keeps the old span as the
- *      fallback.
+ *      step are no longer fixed numbers -- and falls back to the walls' own
+ *      ends.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,20 +69,20 @@ check('slats refuses unknown keys', slatsDef && slatsDef.additionalProperties ==
   check('no slats -> no warning', r.warnings.filter(m => /slats/.test(m)).length === 0, r.warnings);
 }
 {
-  const r = compile({ along: [289.2, 707.8] });
-  check('a good span passes through', JSON.stringify(r.wall1.slats) === JSON.stringify({ along: [289.2, 707.8] }), r.wall1.slats);
+  const r = compile({ along: [164.5, 512.5] });
+  check('a good span passes through', JSON.stringify(r.wall1.slats) === JSON.stringify({ along: [164.5, 512.5] }), r.wall1.slats);
   check('a good span does not warn', r.warnings.filter(m => /slats/.test(m)).length === 0, r.warnings);
 }
 {
-  const r = compile({ along: [707.8, 289.2] });
-  check('a reversed span is ordered low to high', JSON.stringify(r.wall1.slats) === JSON.stringify({ along: [289.2, 707.8] }), r.wall1.slats);
+  const r = compile({ along: [512.5, 164.5] });
+  check('a reversed span is ordered low to high', JSON.stringify(r.wall1.slats) === JSON.stringify({ along: [164.5, 512.5] }), r.wall1.slats);
 }
 for (const [label, bad] of [
-  ['not a pair', { along: [289.2] }],
-  ['not numbers', { along: ['a', 707.8] }],
+  ['not a pair', { along: [164.5] }],
+  ['not numbers', { along: ['a', 512.5] }],
   ['empty', { along: [300, 300] }],
-  ['off the wall', { along: [-50, 707.8] }],
-  ['past the far end', { along: [289.2, 900] }]
+  ['off the wall', { along: [-50, 512.5] }],
+  ['past the far end', { along: [164.5, 900] }]
 ]) {
   const r = compile(bad);
   check('bad span (' + label + ') -> null', r.wall1.slats === null, r.wall1.slats);
@@ -94,11 +94,12 @@ const scene = fs.readFileSync(path.join(root, 'src/home3d-scene.js'), 'utf8');
 const fnStart = scene.indexOf('function buildAcousticPanelLivingRoomWall1Wall3(');
 const fn = scene.slice(fnStart, scene.indexOf('\n  }\n', fnStart));
 check('builder found', fnStart !== -1);
-check('builder takes its span from wall 1', /const span = \(wall1\.slats && wall1\.slats\.along\) \|\| SLAT_PANEL_DEFAULT_ALONG;/.test(fn));
+check('builder takes its span from wall 1', /const span = \(wall1\.slats && wall1\.slats\.along\) \|\|/.test(fn));
 check('north stop is span[0]', /const seg1NorthZ = tz\(span\[0\]\);/.test(fn));
 check('step is span[1]', /const stepZ = tz\(span\[1\]\);/.test(fn));
-check('no fixed north stop left in the builder', !/tz\(353\.4\)/.test(fn));
-check('default span is the old one', /const SLAT_PANEL_DEFAULT_ALONG = \[353\.4, 707\.8\];/.test(scene));
+check('no fixed north stop left in the builder', !/tz\(\d/.test(fn));
+check('default span comes from walls 1 and 3',
+  /\|\|\s*\[Math\.min\(wall1\.y1, wall1\.y2\), Math\.min\(wall3\.y1, wall3\.y2\)\];/.test(fn));
 
 console.log((failures ? 'FAILED' : 'ok') + ' -- ' + passes + ' passed, ' + failures + ' failed');
 process.exit(failures ? 1 : 0);

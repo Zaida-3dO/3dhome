@@ -111,12 +111,12 @@ function check(name, cond, detail) {
 
 // ---- 3. the office: exactly two accent emitters -----------------------------
 {
-  const strip = (at, size) => ({ at, heightCm: 71.5, size });
+  const strip = (at, size) => ({ at, heightCm: 73, size });
   const geometry = {
     lights: [{ room: 'office', fixtures: [
       { channel: 'main', fixtureType: 'spot', count: 5 },
       { channel: 'desk_strip', label: 'Desk strip', fixtureType: 'strip',
-        positions: [strip([240, 115], [78.8, 1, 1.2]), strip([200, 175], [1.2, 1, 120]), strip([240, 235], [78.8, 1, 1.2])] }
+        positions: [strip([310, 135], [96, 1, 1.5]), strip([262, 205], [1.5, 1, 140]), strip([310, 275], [96, 1, 1.5])] }
     ] }],
     curtains: [{ id: 'office_curtain', room: 'office', wall: 4, centre: 100, width: 150, cornice: { depth: 17, height: 10 } }]
   };

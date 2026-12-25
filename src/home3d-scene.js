@@ -392,7 +392,7 @@ export const Home3DScene = (() => {
   /**
    * Wall #25 bedroom-facing acoustic wood slat panel (Acupanel Contemporary
    * Oak). Ported from experimental 2026-07-11 (zabine-wall25) and re-fitted to
-   * LIVE R4 #25 (centerline 953.5->931.1, run 447.8->453.0cm).
+   * LIVE R4 #25.
    *
    * Real product spec (mm): slats 27 wide x 10 deep, 13 gap (40 pitch), 9 felt
    * backing (19 total off the wall). Built as real parametric 3D — individual
@@ -408,7 +408,7 @@ export const Home3DScene = (() => {
    * slats go see-through whenever #4 faded, which reads wrong for an interior
    * panel. Fix: register the meshes with outer:false so the render-loop fade
    * block's `if (!outer) return` SKIPS them → opacity stays 1.0 forever. The panel
-   * is a STACK of ~114 near-coplanar boxes; the experimental "black-half" bug was
+   * is a STACK of many near-coplanar boxes; the experimental "black-half" bug was
    * an unstable transparent-pass sort making half the panel render solid BLACK,
    * swapping halves as the camera orbits. Because the slats are now always solid,
    * their materials are created with depthWrite:true (and no transparency) so the
@@ -423,15 +423,14 @@ export const Home3DScene = (() => {
     const wall25ThicknessCm = wall25.thickness != null ? wall25.thickness : (WT * 100);
     const wall25ThicknessM = wall25ThicknessCm * S;
     const wallCenterX = tx(wall25.x1);
-    // SOUTH-END CLIP (2026-07-11, review-flagged): #25's raw span runs y 299.6..752.6,
-    // but the bedroom bump-in pillar #31 (horizontal, centerline y=743.2,
-    // thickness 18.8) sits across the south end — so its NORTH (bedroom-facing)
-    // face is at y = 743.2 − 18.8/2 = 733.8cm. The slat run must STOP there, not
+    // SOUTH-END CLIP (2026-07-11, review-flagged): the bedroom bump-in pillar #31
+    // (horizontal) sits across #25's south end, so the slat run must STOP at the
+    // pillar's NORTH (bedroom-facing) face, not
     // continue behind #31. Clip ONLY the bedroom slats' south end; the home_office
     // wallpaper on the +x face still covers the whole wall (built in the wall loop).
     const wall31 = WALLS.find(w => w.id === 31);
-    const southYcm = wall31 ? (wall31.y1 - (wall31.thickness != null ? wall31.thickness : 18.8) / 2) : 733.8;
-    const northYcm = Math.min(wall25.y1, wall25.y2); // 299.6 (north end, unchanged)
+    const southYcm = wall31 ? (wall31.y1 - (wall31.thickness != null ? wall31.thickness : WT_CM) / 2) : Math.max(wall25.y1, wall25.y2);
+    const northYcm = Math.min(wall25.y1, wall25.y2); // north end, unchanged
     const wz1 = tz(northYcm), wz2 = tz(southYcm);
     const wallCenterZ = (wz1 + wz2) / 2;
     const runLenM = Math.abs(wz2 - wz1); // clipped run: north end .. #31 north face
@@ -467,7 +466,7 @@ export const Home3DScene = (() => {
     // going see-through when exterior wall #4 faded). They're registered below
     // with outer:false → the fade loop skips them → opacity stays 1.0 forever.
     // Because they're always solid, depthWrite is TRUE at creation (and never
-    // toggled) so the ~114 near-coplanar boxes resolve in the z-buffer — that's
+    // toggled) so the many near-coplanar boxes resolve in the z-buffer — that's
     // also what keeps the black-half bug fixed (solid + depthWrite → no black half).
     const backingMat = new THREE.MeshStandardMaterial({ color: 0x1c1815, roughness: 0.95, depthWrite: true });
     const backing = new THREE.Mesh(new THREE.BoxGeometry(backingD, WH, runLenM), backingMat);
@@ -541,13 +540,12 @@ export const Home3DScene = (() => {
    * the wall #3 step return, STRIVO Black Oak. Ported from the experimental
    * scene (buildAcousticPanelLivingRoomWall1Wall3).
    *
-   * PATH: wall #1 (`{id:1, x1:x2:288.3, thickness:30}`) and wall #3
-   * (`{id:3, x1:x2:307.4, thickness:15.8}`) are both vertical-in-plan and
+   * PATH: wall #1 and wall #3 are both vertical-in-plan and
    * near-parallel — #3 is thicker and widened room-ward so its east face sits
-   * 12cm further into the living room than #1's, producing a real step at the
-   * point #3 begins (y=707.8). The panel covers #1's face (north stop from
-   * wall 1's `slats.along` in the house, y 353.4 when absent; south to the
-   * step y=707.8) plus that short 12cm perpendicular return. It
+   * further into the living room than #1's, producing a real step at the
+   * point #3 begins. The panel covers #1's face (north stop from
+   * wall 1's `slats.along` in the house, its north end when absent; south to the
+   * step) plus that short perpendicular return. It
    * does NOT continue onto wall #3's own wide face (visual review
    * 2026-07-09 locked this "shorter reading"). Living room sits east (+x) of
    * both walls — this is the house's west EXTERIOR wall, so slats protrude +x
@@ -571,9 +569,6 @@ export const Home3DScene = (() => {
    * Standalone group — reads only #1/#3's published geometry, never touches
    * WALL_EXT, the wall loop, or either wall's own box material.
    */
-  // The panel's span on wall #1 when the house does not give one: the
-  // original hardcoded stops (north y 353.4, the wall #3 step y 707.8).
-  const SLAT_PANEL_DEFAULT_ALONG = [353.4, 707.8];
   function buildAcousticPanelLivingRoomWall1Wall3(scene, wallMeshes) {
     const wall1 = WALLS.find(w => w.id === 1);
     const wall3 = WALLS.find(w => w.id === 3);
@@ -583,13 +578,15 @@ export const Home3DScene = (() => {
     const wall1FaceX = tx(wall1.x1) + wall1ThicknessM / 2;  // wall #1's room-facing (east) face
     const wall3FaceX = tx(wall3.x1) + wall3ThicknessM / 2;  // wall #3's room-facing (east) face — used only to size the step return
     // The span along wall #1 comes from the house (`walls[].slats.along` on
-    // wall 1, resolved by the loader); without it, the old fixed span. A
+    // wall 1, resolved by the loader); without it, from wall #1's north end to
+    // the step. A
     // house sets the north stop where its kitchen worktop ends, as the real
     // panel runs right up to it.
-    const span = (wall1.slats && wall1.slats.along) || SLAT_PANEL_DEFAULT_ALONG;
+    const span = (wall1.slats && wall1.slats.along) ||
+      [Math.min(wall1.y1, wall1.y2), Math.min(wall3.y1, wall3.y2)];
     const stepZ = tz(span[1]);                  // wall #1 -> wall #3 transition (wall #3's north end); panel's south end
 
-    const stepLen = wall3FaceX - wall1FaceX;    // step-face run: ~12.0cm
+    const stepLen = wall3FaceX - wall1FaceX;    // step-face run
     const seg1NorthZ = tz(span[0]);             // north stop
     const seg1Len = stepZ - seg1NorthZ;         // wall #1 face run, north stop to the step
 
@@ -911,9 +908,9 @@ export const Home3DScene = (() => {
      *
      * Taken from the polygon rather than the room's bounding box: an L-shaped
      * room's box spans far more of the wall than the room's own edge does. The
-     * hallway's box runs y 13.2..293.6 while the edge that actually fronts wall
-     * #22 runs 95.6..293.6, so the box would claim ~0.9 m of wall that in fact
-     * fronts a different room.
+     * hallway's box runs further along wall #22 than the edge that actually
+     * fronts it, so the box would claim a stretch of wall that in fact fronts a
+     * different room.
      */
     function _roomEdgeSpanOnWall(wall, roomId) {
       const room = ROOMS[roomId];
@@ -921,8 +918,7 @@ export const Home3DScene = (() => {
       if (Math.abs(wall.x1 - wall.x2) >= 0.5) return null;   // north-south walls only
       // The room's face sits half a wall thickness off the centreline, so allow
       // a little more than that — but stay tight enough to reject the room's
-      // OTHER vertical edges (for the hallway the next-nearest is 37.5 cm away,
-      // against the true edge's 9.5 cm).
+      // OTHER vertical edges.
       const tol = (wall.thickness != null ? wall.thickness : WT_CM) * 1.6;
       const ys = [];
       for (let i = 0; i < room.poly.length; i++) {
@@ -1336,7 +1332,7 @@ export const Home3DScene = (() => {
     // on wall #22's HALLWAY-facing (west) surface. Ported from the experimental
     // scene (bunmi-wall22, 2026-07-11). Unlike wall #25's 6-material-array trick
     // (buildFaceTexturedMaterials), #22 already has 2 doors carved into it
-    // (Bathroom c=145.0, En-suite c=389.7, both wall:'z' at:1068.9) — touching
+    // (Bathroom and En-suite) — touching
     // #22's own box/material construction would risk those openings — so this is
     // a SEPARATE thin flush-mounted overlay mesh on the hallway face only, the
     // same technique the acoustic panels use. Zero collision risk with the
@@ -1344,15 +1340,15 @@ export const Home3DScene = (() => {
     //
     // #22 SPLIT QUESTION — ANSWERED (scout-textures): NO split. The experimental
     // 3-segment version (ids 22/48/49) was a wall-thickness-remap artifact, not a
-    // wallpaper requirement. LIVE R4 #22 is ONE uniform vertical wall
-    // {x=1068.9, y 91.2..455.4, thk 10}, so this is a single run.
+    // wallpaper requirement. LIVE R4 #22 is ONE uniform vertical wall,
+    // so this is a single run.
     //
-    // Clip to the HALLWAY portion only: hallway borders #22 for y 95.6..293.6
-    // (ROOMS.hallway.poly east edge: [1059.4,95.6],[1059.4,293.6]). South of
-    // ~293.6 the west side faces home_office (not hallway), so the wallpaper
-    // stops there. Only the Bathroom door (c=145.0) falls inside this range; the
-    // overlay skips its opening and keeps the lintel above it. (En-suite door
-    // c=389.7 is outside the clip and never sees wallpaper.)
+    // Clip to the HALLWAY portion only: hallway borders only part of #22
+    // (the east edge of ROOMS.hallway.poly). South of it the west side faces
+    // home_office (not hallway), so the wallpaper stops there. Only the
+    // Bathroom door falls inside this range; the overlay skips its opening and
+    // keeps the lintel above it. (The En-suite door is outside the clip and
+    // never sees wallpaper.)
     //
     // outer:0 (interior partition) → these overlays never fade, so they are NOT
     // pushed into wallMeshes (no exterior-fade wiring). Gated on quality.tier
@@ -1380,8 +1376,8 @@ export const Home3DScene = (() => {
         // Clip to the stretch of wall the room ACTUALLY fronts, taken from the
         // room polygon — not from its bounding box. An L-shaped room's bbox
         // spans far more of the wall than the room's own edge does: the hallway
-        // bbox runs y 13.2..293.6, while the polygon edge that fronts wall #22
-        // runs only y 95.6..293.6. Using the bbox papered ~0.9 m of wall that
+        // bbox runs further along wall #22 than the polygon edge that fronts it.
+        // Using the bbox papered a stretch of wall that
         // fronts a different room entirely, and stretched the mural to fit it.
         //
         // A wall the room fronts ENTIRELY was already papered by the material
@@ -2148,8 +2144,8 @@ export const Home3DScene = (() => {
       // laps over/under where the pillar bumps in, as if the pillars weren't there.
       // ENSUITE CUT (2026-07-11, rhaenys-rug, requested): the home_office rug must
       // follow home_office's actual L-SHAPE and STOP at the ensuite walls — the
-      // ensuite (a whole room carved out of home_office's NE corner, x1071.2..1281.8
-      // y303..448) must NOT be carpeted. So the home_office rug is a ShapeGeometry
+      // ensuite (a whole room carved out of home_office's NE corner)
+      // must NOT be carpeted. So the home_office rug is a ShapeGeometry
       // built from home_office's outer L-boundary EXCLUDING the ensuite (opposite of
       // the pillar-notch rule: a whole ROOM is cut, but the #26 pillar bump is still
       // ignored/lapped-over). The BEDROOM rug stays a full RECTANGLE (still ignores
@@ -2878,9 +2874,9 @@ export const Home3DScene = (() => {
     // fade-from-outside behaviour via ceilingMesh.material.opacity in the loop.)
 
     // Living-room black-oak acoustic slat panel on wall #1's room-facing (east)
-    // face + the 12cm step-return where wall #3 begins (y=707.8). The span is
-    // wall 1's `slats.along` (default north stop y=353.4, south end at the
-    // step y=707.8); does NOT continue onto wall #3's
+    // face + the step-return where wall #3 begins. The span is
+    // wall 1's `slats.along` (by default wall #1's north end to the step);
+    // does NOT continue onto wall #3's
     // own wide face (visual review 2026-07-09). Ported from experimental
     // (buildAcousticPanelLivingRoomWall1Wall3) WITH the black-half depthWrite
     // fix (see scout-blackhalf report + the render-loop fade block). wallMeshes
@@ -5098,7 +5094,7 @@ export const Home3DScene = (() => {
     //   +Z (th=π/2)    side → looks North (shows the SOUTH face)
     //   -X (th=π)      side → looks East  (shows the WEST face)
     //   -Z (th=3π/2)   side → looks South (shows the NORTH face)
-    // The front door is in the north wall (model y≈-4.8), so the ENTRANCE/front
+    // The front door is in the north wall, so the ENTRANCE/front
     // elevation is the north face → camera on the -Z side (th=3π/2). ph is the
     // polar angle from +Y: ph→0 = straight top-down, ph=π/2 = eye-level.
     const PI = Math.PI;

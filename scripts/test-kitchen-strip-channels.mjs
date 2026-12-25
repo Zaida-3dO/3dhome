@@ -95,12 +95,12 @@ const kitchenRooms = () => ({
   const geometry = {
     lights: [{ room: 'kitchen', fixtures: [
       { channel: 'main', fixtureType: 'downlight', positions: [{ at: [100, 100] }] },
-      { channel: 'strip_top', fixtureType: 'strip', positions: [s([170, 20], 210.5, [340, 1, 0.8], 'top')] },
-      { channel: 'strip_under', fixtureType: 'strip', positions: [s([165, 28], 154.5, [110, 1, 0.8], 'under')] },
+      { channel: 'strip_top', fixtureType: 'strip', positions: [s([190, 22], 220, [300, 1, 0.8], 'top')] },
+      { channel: 'strip_under', fixtureType: 'strip', positions: [s([175, 32], 148, [140, 1, 0.8], 'under')] },
       { channel: 'strip_plinth', fixtureType: 'strip', positions: [
-        s([164, 67.6], 12.1, [223, 1, 0.8], 'plinth a'),
-        s([52.4, 118], 12.1, [0.8, 1, 102], 'plinth b'),
-        s([308, 62.6], 12.1, [65, 1, 0.8], 'plinth fridge')] },
+        s([180, 71], 10, [240, 1, 0.8], 'plinth a'),
+        s([48, 131], 10, [0.8, 1, 120], 'plinth b'),
+        s([335, 66], 10, [60, 1, 0.8], 'plinth fridge')] },
     ] }],
     curtains: [],
   };
@@ -120,7 +120,7 @@ const kitchenRooms = () => ({
   // never depended on them, and dropping them leaves no ambient emitter.
   const before = JSON.parse(JSON.stringify(geometry));
   before.lights[0].fixtures.push({ channel: 'ambient', fixtureType: 'strip', positions: [
-    s([170, 30], 240, [239, 2, 2], 'old top bar'), s([170, 30], 10, [239, 2, 2], 'old bottom bar')] });
+    s([190, 34], 235, [260, 2, 2], 'old top bar'), s([190, 34], 10, [260, 2, 2], 'old bottom bar')] });
   const was = RP.roomAccentSummary(before, roomsDoc, 'kitchen');
   check('with the old bars: 4 emitters, one of them the GROUP', was.emitters.length === 4 &&
     was.emitters.some(e => e.id === 'ambient' && e.entities[0] === ENT.ambient), was.emitters);

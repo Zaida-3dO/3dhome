@@ -875,7 +875,7 @@ export const HouseLoader = (() => {
    * A wall's `slats` -- the span of the living-room acoustic slat panel along
    * it -- resolved for the renderer: `{ along: [lo, hi] }` in plan cm, or null.
    * A bad entry is warned about and dropped, and the panel builder falls back
-   * to its old fixed span, so a typo never loses the panel.
+   * to its default span, so a typo never loses the panel.
    *
    * @param {Object} seg   a raw geometry.json wall segment (start/end arrays)
    * @returns {{along:[number,number]}|null}
@@ -1445,7 +1445,7 @@ export const HouseLoader = (() => {
     };
 
     // ---- Site / sun rig ----------------------------------------------------
-    // The predecessor hardcoded LAT = 51.49 and assumed solar noon at 12:00 UTC,
+    // The predecessor hardcoded one latitude and assumed solar noon at 12:00 UTC,
     // so a house anywhere else got its sun at the wrong time of day. Latitude
     // and longitude now come from the profile; longitude offsets solar noon
     // (4 minutes per degree east). Omitting `site` gives a fixed neutral

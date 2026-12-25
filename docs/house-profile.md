@@ -103,11 +103,10 @@ else's transform renders off-centre, or at the wrong scale, or both.
    The choice only shifts where the model sits relative to the world origin. It
    does not change the shape of anything.
 
-   Worked example, using the reference house's own numbers: its walls span
-   x ≈ 273 … 1311 and y ≈ −20 … 792. The profile uses `originX: 299,
-   originY: 13` — near the north-west interior corner, chosen because that is
-   what the original export produced. Centre-of-footprint would have been
-   `originX: 792, originY: 386` instead; both are correct.
+   Worked example, with invented numbers: the walls span
+   x ≈ 90 … 910 and y ≈ 70 … 690. The profile uses `originX: 120,
+   originY: 100` — the north-west interior corner. Centre-of-footprint would be
+   `originX: 500, originY: 380` instead; both are correct.
 
 3. **North.** If your plan is not drawn with true north at the top, set
    `site.northOffsetDegrees` to the rotation (degrees clockwise from plan-north
@@ -273,7 +272,7 @@ drawn — so start and end a path a little way clear of doors.
 One entry per straight run, given as **centreline** endpoints plus a thickness:
 
 ```json
-{ "id": 6, "start": [648.7, 752.6], "end": [648.7, 6.4], "thickness": 10.0, "exterior": false }
+{ "id": 6, "start": [430.0, 675.0], "end": [430.0, 85.0], "thickness": 10.0, "exterior": false }
 ```
 
 Interior and exterior walls live in the **same list**, distinguished only by the
@@ -384,10 +383,10 @@ the same outline**:
 
 ```json
 "slabs": {
-  "floor":   [[303.3, 748.8], [303.3, 10.2], [1028.7, 10.2],
-              [1028.7, 95.0], [1281.5, 95.0], [1281.5, 748.8]],
-  "ceiling": [[273.3, 791.8], [273.3, -19.8], [1058.7, -19.8],
-              [1058.7, 65.0], [1311.5, 65.0], [1311.5, 791.8]],
+  "floor":   [[120.0, 660.0], [120.0, 100.0], [880.0, 100.0],
+              [880.0, 420.0], [640.0, 420.0], [640.0, 660.0]],
+  "ceiling": [[90.0, 690.0], [90.0, 70.0], [910.0, 70.0],
+              [910.0, 450.0], [670.0, 450.0], [670.0, 690.0]],
   "thickness": 15
 }
 ```
@@ -428,11 +427,11 @@ attached when its wall moves:
 
 ```json
 {
-  "id": "utility_closet", "label": "Utility closet",
-  "wall": 15, "centre": 45.2, "width": 58,
+  "id": "linen_cupboard", "label": "Linen cupboard",
+  "wall": 12, "centre": 64, "width": 62,
   "hinge": "north", "swing": "east",
-  "maxOpenDegrees": 28, "kind": "cupboard",
-  "room": "utility"
+  "maxOpenDegrees": 30, "kind": "cupboard",
+  "room": "hallway"
 }
 ```
 
@@ -1282,7 +1281,7 @@ The point the default cameras look at, and the centre of the ground plane and
 the cloud field. Defaults to the middle of the wall footprint.
 
 ```json
-"viewCentre": [790, 400]
+"viewCentre": [520, 360]
 ```
 
 Set it when the geometric middle is not the point you want framed. A long thin
@@ -1442,9 +1441,9 @@ channel to the strip's own entity in `rooms`, exactly like `main` and
 // geometry.json, lights[] for the room
 { "channel": "desk_strip", "label": "Desk strip", "fixtureType": "strip",
   "positions": [
-    { "at": [240, 115], "heightCm": 71.5, "size": [78.8, 1, 1.2], "label": "desk left" },
-    { "at": [200, 175], "heightCm": 71.5, "size": [1.2, 1, 120],  "label": "desk front" },
-    { "at": [240, 235], "heightCm": 71.5, "size": [78.8, 1, 1.2], "label": "desk right" }
+    { "at": [310, 135], "heightCm": 73,   "size": [96, 1, 1.5],  "label": "desk left" },
+    { "at": [262, 205], "heightCm": 73,   "size": [1.5, 1, 140], "label": "desk front" },
+    { "at": [310, 275], "heightCm": 73,   "size": [96, 1, 1.5],  "label": "desk right" }
   ] }
 // rooms.json
 "study": { "main": ["light.example_study"], "ambient": ["light.example_study_ambience"],
@@ -1473,12 +1472,12 @@ under-cabinet and top strips are three entities under one ambience group:
 ```json
 // geometry.json, lights[] for the kitchen -- no `ambient` fixture at all
 { "channel": "strip_top",    "fixtureType": "strip", "positions": [
-    { "at": [170, 20],   "heightCm": 210.5, "size": [340, 1, 0.8], "label": "on the wall units" } ] },
+    { "at": [190, 22],   "heightCm": 220,   "size": [300, 1, 0.8], "label": "on the wall units" } ] },
 { "channel": "strip_under",  "fixtureType": "strip", "positions": [
-    { "at": [165, 28],   "heightCm": 154.5, "size": [110, 1, 0.8], "label": "under the wall units" } ] },
+    { "at": [175, 32],   "heightCm": 148,   "size": [140, 1, 0.8], "label": "under the wall units" } ] },
 { "channel": "strip_plinth", "fixtureType": "strip", "positions": [
-    { "at": [164, 67.6], "heightCm": 12.1,  "size": [223, 1, 0.8], "label": "plinth, north run" },
-    { "at": [52.4, 118], "heightCm": 12.1,  "size": [0.8, 1, 102], "label": "plinth, west run" } ] }
+    { "at": [180, 71],   "heightCm": 10,    "size": [240, 1, 0.8], "label": "plinth, north run" },
+    { "at": [48, 131],   "heightCm": 10,    "size": [0.8, 1, 120], "label": "plinth, west run" } ] }
 // rooms.json
 "kitchen": { "main": ["light.example_kitchen"], "ambient": ["light.example_kitchen_ambience"],
              "strip_top": ["light.example_top"], "strip_under": ["light.example_under"],
@@ -1497,7 +1496,7 @@ cabinet's lip -- not on its front edge:
 - **on top**: on the units' top, set back toward the wall.
 
 A strip cannot be rotated: one that runs along the plan's y axis gives its
-length as the third `size` value (`[0.8, 1, 102]`). Each position is one
+length as the third `size` value (`[0.8, 1, 120]`). Each position is one
 point light (strips are never merged), so draw one position per straight run
 rather than one per cabinet. Then turn the kitchen builders' own
 `plinthLed` / `underLed` / `topLed` off: they are a static preview glow, and
@@ -2229,10 +2228,10 @@ to model something the profile could already express.
 The living-room panel on wall 1 takes its span from that wall's optional
 `slats` field — `[start, end]` in plan cm on the wall's long axis, the same
 convention as a finish's `along`. The step return onto wall 3 is drawn at the
-higher end. Without it the panel keeps its original span, 353.4 to 707.8.
+higher end. Without it the panel runs from wall 1's north end to wall 3's.
 
 ```json
-{ "id": 1, "start": [288.3, -19.8], "end": [288.3, 791.8], "slats": { "along": [289.2, 707.8] } }
+{ "id": 1, "start": [105, 70], "end": [105, 690], "slats": { "along": [215, 545] } }
 ```
 
 **It belongs in `geometry.json`, because it is a fact about the house.** A house
