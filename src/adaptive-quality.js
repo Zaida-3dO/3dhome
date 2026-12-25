@@ -71,6 +71,14 @@ export const BLOCK_MS = 7 * 24 * 60 * 60 * 1000;
  * A desktop's blocks are wall-clock only, as before.
  */
 export const BLOCK_LOADS = 10;
+/**
+ * How long a finished measurement stands in for a new one. A load inside this
+ * time starts at the ratio the last one settled on and drives no frames of its
+ * own to measure (4 s of continuous drawing, right when the user first touches
+ * the house). The controller still judges every natural run of frames, and the
+ * in-use probe still runs, so a device that has slowed down is caught.
+ */
+export const SETTLED_MS = 24 * 60 * 60 * 1000;
 /** Quiet time after any step before samples count again (buffer realloc, first frames). */
 export const SETTLE_MS = 300;
 /** A gap longer than this is a stall or a background tab, not a frame. */
@@ -281,6 +289,8 @@ export function thresholds(cadenceMs, vsyncMs) {
  *        at `level` on an earlier load (mobile only): a second one proposes down
  * @param {boolean} [o.locked]  a manual level: never propose a level (up or
  *        down) and never strike; only the pixel ratio moves
+ * @param {?number} [o.settledRatio]  the ratio a recent load settled on
+ *        (resolveStart): this one starts there instead of at the floor
  */
 export function createController(o) {
   const floor = o.floor;
@@ -305,6 +315,7 @@ export function createController(o) {
     lastSamples: 0,
     lastThresholds: null
   };
+  if (o.settledRatio > 0) st.ceiling = Math.max(floor, Math.min(o.settledRatio, st.sessionMax));
   const win = [];
   let winStart = 0;
 
@@ -557,6 +568,8 @@ export function createController(o) {
  *
  * @param {Object} o
  * @param {boolean} o.enabled       adaptation on (false: tick() never probes)
+ * @param {boolean} [o.settled]     a recent load already measured: no load
+ *        probes, only the in-use one
  * @param {number} o.probeMs        a load probe's length
  * @param {number} o.maxProbes      load probes per session
  * @param {number} o.budgetMs       load-probe time per session
@@ -576,7 +589,7 @@ export function createController(o) {
  * @param {function():void} o.onSettled  the load probes are used up
  */
 export function createProbeScheduler(o) {
-  let wantProbe = !!o.enabled;   // the controller still has something to learn
+  let wantProbe = !!o.enabled && !o.settled;   // the controller still has something to learn
   let warmUntil = 0;             // set on the first tick
   let probeUntil = 0;
   let probeStartedAt = 0;
@@ -786,10 +799,12 @@ export function savePin(storage, key, level) {
  * @param {number} o.defaultLevel
  * @param {number} o.wall      Date.now()
  * @returns {{level:number, from:string, locked:boolean, blocked:?Object,
- *            dprCap:?Object, strike:?Object}}
+ *            dprCap:?Object, strike:?Object, settledRatio:?number}}
  *   from: 'manual' | 'stored' | 'default'. dprCap only when it was learnt at
  *   this level and has not expired; strike when it was recorded at this level
  *   (a strike has no expiry). A mobile block's loadsLeft counts this load.
+ *   settledRatio: what a load at this level measured within SETTLED_MS; null
+ *   (measure) under a manual level and while a strike waits for its answer.
  */
 export function resolveStart(o) {
   const s = o.stored || null;
@@ -801,11 +816,15 @@ export function resolveStart(o) {
   // written back, decremented, with the rest of the record).
   let blocked = s ? s.blocked : null;
   if (blocked && blocked.loadsLeft > 0 && !manual) blocked = Object.assign({}, blocked, { loadsLeft: blocked.loadsLeft - 1 });
+  // No clock on a strike: only its level decides whether it applies.
+  const strike = manual || !s || !s.strike || s.strike.level !== level ? null : s.strike;
+  const k = s && s.settled, age = k ? o.wall - k.at : NaN;
+  const fresh = !manual && !strike && k && k.level === level && k.dpr > 0 && Number.isFinite(k.p95) && age >= 0 && age < SETTLED_MS;
   return {
     level, from, locked: manual, blocked,
     dprCap: s ? live(s.dprCap) : null,
-    // No clock on a strike: only its level decides whether it applies.
-    strike: manual || !s || !s.strike || s.strike.level !== level ? null : s.strike
+    strike,
+    settledRatio: fresh ? k.dpr : null
   };
 }
 

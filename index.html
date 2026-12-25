@@ -1812,6 +1812,7 @@
         maxFps: maxFps,
         pixelRatio: scenePixelRatio,
         antialias: !isPreview,
+        checkShaders: params.get('debug') === '1',
         // Cold-start overlay handoff. onCompileStart names the slow phase;
         // onReady means the HOUSE can draw, and the furniture follows;
         // onFurnished is the dismiss signal -- the house is visually complete

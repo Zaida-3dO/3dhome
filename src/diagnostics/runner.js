@@ -300,6 +300,7 @@ async function createBuild(o, b, device, check) {
     maxFps: 0,
     antialias: true,
     furniture: true,
+    checkShaders: true,   // counted below; the house itself loads without the checks
     onReady: () => { readyAt = performance.now(); }
   });
   const D = inst.diagnostics;

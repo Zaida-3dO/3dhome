@@ -138,6 +138,31 @@ Verified live: a wallpaper whose image never loads holds the gate until the
 fallback, which then dismisses at onReady + 15 s and logs
 `still waiting on: images`.
 
+## Fewer draws and fewer waits (2026-12-25)
+
+Found by profiling a real house in a headless browser with the CPU slowed four
+times. The counts below do not depend on how busy the machine is; the times do.
+
+- **See-through double-sided materials draw in one pass** (`drawInOnePass` in
+  `src/render-rig.js`). three.js draws such a mesh twice a frame and looks its
+  program up again for each pass. Every wall and fitting that can fade is one,
+  faded or not. Preview: 583 to 527 draws a frame, 32 to 28 programs, and about
+  half the script time per frame (43 to 23 ms).
+- **three.js's shader checks are off** (`checkShaders`; on for `?debug=1` and
+  `/diagnostics`). At each program's first use it read the info logs, and each
+  read waits for everything the GPU still has queued: about 0.6 s of a load on
+  a busy machine, 12 s in the worst run.
+- **A wall clock redraws the house only when its hands can be seen to move**
+  (`clockTickNeedsFrame` in `src/furniture/wall-clock.js`). It used to cost one
+  full frame a second for as long as the page was open. Out of view: nothing.
+  Too small to read: once a minute.
+- **A device measured in the last 24 hours is not measured again on load**
+  (`SETTLED_MS` in `src/adaptive-quality.js`). The measurement draws up to 4 s
+  of continuous frames per probe, just as the user first touches the house. A
+  device that slows down is still caught by the frames it draws in use.
+- **The bed's print** checks its motifs for overlap without building arrays:
+  35 to 10 ms, same geometry.
+
 ## What actually helps
 
 ### Shader precompile (`renderer.compileAsync`) — shipped

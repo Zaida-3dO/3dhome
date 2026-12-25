@@ -1539,13 +1539,23 @@ const buildFixture = (quality, opts) => quietly(() => F.buildFurnitureSync(THREE
 {
   const src = fs.readFileSync(path.join(root, 'src/home3d-scene.js'), 'utf8');
   check('the scene imports startLiveClock from wall-clock.js',
-    /import\s*\{\s*startLiveClock\s*\}\s*from\s*'\.\/furniture\/wall-clock\.js'/.test(src));
+    /import\s*\{\s*startLiveClock,\s*clockTickNeedsFrame\s*\}\s*from\s*'\.\/furniture\/wall-clock\.js'/.test(src));
   check('the scene starts a live clock for every wall-clock item on attach',
     /type\s*[!=]==\s*'wall-clock'/.test(src) && /startLiveClock\(/.test(src));
   check('the scene looks up the item\'s dynamic group (dynamicByItemId) rather than a bucket',
     /dynamicByItemId/.test(src));
-  check('a tick requests a single repaint (requestRender), not a sustained wake()',
-    /onTick:\s*\(\)\s*=>\s*requestRender\(\)/.test(src));
+  check('a tick requests a single repaint (requestRender), not a sustained wake(), and only when it shows',
+    /onTick:\s*\(\)\s*=>\s*onClockTick\(dyn\.group\)/.test(src) && /if \(clockTickNeedsFrame\([^;]*\)\) requestRender\(\);/.test(src));
+  const { clockTickNeedsFrame: due, SECOND_HAND_MIN_PX: MIN } = await imp('src/furniture/wall-clock.js');
+  const at = 600000; // on a minute
+  [
+    ['out of view: never, not even on the minute', false, 500, at, at - 1000, false],
+    ['readable: every second', true, MIN, at + 5000, at + 4000, true],
+    ['too small: not within the minute', true, MIN - 1, at + 5000, at + 4000, false],
+    ['too small: when the minute turns', true, MIN - 1, at, at - 1000, true],
+    ['too small: once per minute, however late the tick', true, MIN - 1, at + 1000, at, false]
+  ].forEach(([name, inView, handPx, now, lastDrawn, want]) =>
+    check('clock tick, ' + name, due({ inView, handPx, now, lastDrawn }) === want));
   // F3 (code review, item 059873ed, round 2): the round-3 fix for this was
   // itself not anchored to the start of the line, so `// stopLiveClocks();`
   // and `if (false) stopLiveClocks();` both still matched the "call

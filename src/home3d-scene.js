@@ -35,7 +35,7 @@ import {
   wallFadeTarget, wallFadeDepthWrite,
   disposeFurniture
 } from './furniture.js';
-import { startLiveClock } from './furniture/wall-clock.js';
+import { startLiveClock, clockTickNeedsFrame } from './furniture/wall-clock.js';
 import { applyLightPart, isLightPart } from './furniture/light-parts.js';
 import { createTvScreens } from './furniture/tv-screen.js';
 import { createHubScreens } from './furniture/hub-screen.js';
@@ -3191,6 +3191,8 @@ export const Home3DScene = (() => {
    * @param {Function} opts.onRoomClick - callback(roomId) when a room is clicked
    * @param {boolean} opts.furniture   - false = build no furniture until
    *          setFurnitureVisible(true) (the page's ?furniture=0). Default true.
+   * @param {boolean} opts.checkShaders - true = three.js checks and reports every
+   *          shader (?debug=1, /diagnostics). Default false: it stalls the load.
    * @param {Object}  opts.boundChannels - roomId -> [channel]: the light
    *          channels the house's rooms.json BINDS for each room. Each gets a
    *          lightState entry even when geometry draws no fixture for it, so
@@ -3349,6 +3351,12 @@ export const Home3DScene = (() => {
         throw webglUnavailable(container, err, contextErrorReason);
       }
     }
+    // three.js reads every program's and shader's info log at its first use.
+    // Each read makes the page wait for everything the GPU still has queued,
+    // which on a busy GPU froze the load for seconds. A shader that fails is
+    // still reported by the browser when it is drawn with; ?debug=1 brings
+    // three's own, fuller report back.
+    ren.debug.checkShaderErrors = opts.checkShaders === true;
     ren.setSize(W, H);
     ren.setPixelRatio(pixelRatio);
 
@@ -4108,8 +4116,11 @@ export const Home3DScene = (() => {
       // floorFailure() in src/adaptive-quality.js).
       strike: loadStart.strike,
       // A manual level: the ladder does not move, only the pixel ratio.
-      locked: loadStart.locked
+      locked: loadStart.locked,
+      // Measured here a short while ago: start at that ratio.
+      settledRatio: loadStart.settledRatio
     });
+    if (adaptive && loadStart.settledRatio) applyPixelRatio(ceilingRatio = adaptive.ceiling);
     // The cold frames (plan r2, M5): the ren.render() time of the first
     // rendered frames after onReady and after the furniture attaches -- the
     // frames that pay the full shadow pass. Counted down per phase.
@@ -4152,7 +4163,7 @@ export const Home3DScene = (() => {
     // decisions live in createProbeScheduler (src/adaptive-quality.js, task
     // 7991c667) so a test can drive them; the side effects stay here.
     const probes = createProbeScheduler({
-      enabled: !!adaptive,
+      enabled: !!adaptive, settled: !!loadStart.settledRatio,
       probeMs: PROBE_MS, maxProbes: MAX_PROBES, budgetMs: PROBE_BUDGET_MS, warmupMs: WARMUP_MS,
       maintEveryMs: MAINT_PROBE_EVERY_MS, maintMs: MAINT_PROBE_MS, maintActiveMs: MAINT_ACTIVE_MS,
       unmeasuredJumpMs: UNMEASURED_JUMP_MS,
@@ -4513,11 +4524,25 @@ export const Home3DScene = (() => {
     // The progress bar ticks at 0.5 Hz, and a screen outside the camera's
     // frustum (or a hidden tab) only every fifth tick.
     const hubFrustum = new THREE.Frustum(), hubProj = new THREE.Matrix4();
-    const hubScreens = createHubScreens({ THREE, repaint: () => requestRender(), isVisible: mesh => {
+    function inCameraView(mesh) {
       if (typeof document !== 'undefined' && document.hidden) return false;
       hubProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       return hubFrustum.setFromProjectionMatrix(hubProj).intersectsObject(mesh);
-    } });
+    }
+    const hubScreens = createHubScreens({ THREE, repaint: () => requestRender(), isVisible: inCameraView });
+    // A clock's tick is worth a frame of the whole house only when its hands
+    // can be seen to move (clockTickNeedsFrame in wall-clock.js).
+    let lastDrawnAt = 0;           // Date.now() of the last drawn frame
+    const _clockPos = new THREE.Vector3(), _clockScale = new THREE.Vector3();
+    function onClockTick(group) {
+      const hand = group.getObjectByName('secondHand');
+      if (!hand) { requestRender(); return; }
+      if (!hand.geometry.boundingBox) hand.geometry.computeBoundingBox();
+      const len = hand.geometry.boundingBox.max.y * hand.getWorldScale(_clockScale).y;
+      const dist = Math.max(0.01, hand.getWorldPosition(_clockPos).distanceTo(cam.position));
+      const pxPerUnit = container.clientHeight / (2 * Math.tan(cam.fov * Math.PI / 360)) / dist;
+      if (clockTickNeedsFrame({ inView: inCameraView(hand), handPx: len * pxPerUnit, now: Date.now(), lastDrawn: lastDrawnAt })) requestRender();
+    }
     function stopLiveClocks() {
       liveClockStops.forEach(stop => stop());
       liveClockStops.clear();
@@ -4561,8 +4586,8 @@ export const Home3DScene = (() => {
       tvScreens.attach(result.dynamicByItemId);
       hubScreens.attach(result.dynamicByItemId);
       // Start a live clock for every placed wall-clock. onTick asks for a
-      // single repaint (requestRender, not wake()) -- a one-shot redraw per
-      // second-boundary tick, never a sustained render loop; see the
+      // single repaint (requestRender, not wake()), and only when the hands
+      // can be seen to move (onClockTick) -- never a sustained render loop; see the
       // render-on-demand note near requestRender()/wake() above for why a
       // re-arming timer here would defeat that gate while looking like it
       // respected it (this one does NOT re-arm: startLiveClock owns its own
@@ -4571,7 +4596,7 @@ export const Home3DScene = (() => {
         if (result.byId[itemId].type !== 'wall-clock') return;
         const dyn = result.dynamicByItemId[itemId];
         if (!dyn) return; // e.g. a clock preset with no dynamic hands somehow
-        const stop = startLiveClock(dyn.group, { onTick: () => requestRender() });
+        const stop = startLiveClock(dyn.group, { onTick: () => onClockTick(dyn.group) });
         liveClockStops.set(itemId, stop);
       });
     }
@@ -6212,6 +6237,7 @@ export const Home3DScene = (() => {
       const renderT0 = performance.now();
       ren.render(scene, cam);
       framesRendered++;
+      lastDrawnAt = Date.now();
       const renderMs = performance.now() - renderT0;
       // The boot gate completes on the first frame drawn after everything it
       // waits on has settled (a no-op every other time). After renderMs, so
