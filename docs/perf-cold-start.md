@@ -143,8 +143,9 @@ fallback, which then dismisses at onReady + 15 s and logs
 Found by profiling a real house in a headless browser with the CPU slowed four
 times. The counts below do not depend on how busy the machine is; the times do.
 
-- **See-through double-sided materials draw in one pass** (`drawInOnePass` in
-  `src/render-rig.js`). three.js draws such a mesh twice a frame and looks its
+- **See-through double-sided materials that write depth draw in one pass**
+  (`drawInOnePass` in `src/render-rig.js`; the ceiling and glass do not write it,
+  and keep two). three.js draws such a mesh twice a frame and looks its
   program up again for each pass. Every wall and fitting that can fade is one,
   faded or not. Preview: 583 to 527 draws a frame, 32 to 28 programs, and about
   half the script time per frame (43 to 23 ms).

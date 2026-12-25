@@ -1536,6 +1536,23 @@ const buildFixture = (quality, opts) => quietly(() => F.buildFurnitureSync(THREE
 
 // ---- 10c. home3d-scene.js wiring (source-pattern checks, matching the -----------------
 //      file's own established style for DOM-only code no Node test can run) -----------
+// One pass is only safe for a mesh that hides its own far side: the ceiling
+// slab never writes depth, and in one pass its outer edge showed through it.
+{
+  const { drawInOnePass } = await imp('src/render-rig.js');
+  const D = THREE.DoubleSide;
+  [
+    ['a wall that can fade', { transparent: true, side: D }, true],
+    ['the ceiling, or a pane that never writes depth', { transparent: true, side: D, depthWrite: false }, false],
+    ['an opaque sheet', { side: D }, false],
+    ['a single-sided pane', { transparent: true }, false]
+  ].forEach(([name, params, want]) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial(params));
+    const n = drawInOnePass(THREE, mesh);
+    check('one pass, ' + name + ': ' + want, mesh.material.forceSinglePass === want && n === (want ? 1 : 0));
+  });
+}
+
 {
   const src = fs.readFileSync(path.join(root, 'src/home3d-scene.js'), 'utf8');
   check('the scene imports startLiveClock from wall-clock.js',

@@ -387,7 +387,8 @@ export function placeGenericRoomLights(lights, cx, frontZ) {
 // ---- See-through materials --------------------------------------------------
 
 /**
- * Draw every transparent, double-sided material under `root` in ONE pass.
+ * Draw the transparent, double-sided materials under `root` that write depth in
+ * ONE pass.
  *
  * By default three.js draws such a mesh twice a frame (back faces, then front
  * faces), and flips `material.side` and sets `needsUpdate` around each pass. So
@@ -397,6 +398,10 @@ export function placeGenericRoomLights(lights, cx, frontZ) {
  * meshes are boxes, planes and thin sheets in one colour, for which the order
  * of the two faces makes no visible difference.
  *
+ * A material that never writes depth keeps its two passes: nothing but the
+ * order hides the mesh's own far side. In one pass the ceiling slab's outer
+ * edge showed through its underside, as a pale band along the tops of the walls.
+ *
  * Call it before the root's materials are compiled.
  * @returns {number} how many materials were changed
  */
@@ -405,7 +410,7 @@ export function drawInOnePass(THREE, root) {
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
     for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
-      if (!m || !m.transparent || m.side !== THREE.DoubleSide || m.forceSinglePass) continue;
+      if (!m || !m.transparent || m.side !== THREE.DoubleSide || !m.depthWrite || m.forceSinglePass) continue;
       m.forceSinglePass = true;
       n++;
     }
