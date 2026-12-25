@@ -384,6 +384,35 @@ export function placeGenericRoomLights(lights, cx, frontZ) {
   }
 }
 
+// ---- See-through materials --------------------------------------------------
+
+/**
+ * Draw every transparent, double-sided material under `root` in ONE pass.
+ *
+ * By default three.js draws such a mesh twice a frame (back faces, then front
+ * faces), and flips `material.side` and sets `needsUpdate` around each pass. So
+ * every one of them costs two draws and two full program look-ups on EVERY
+ * frame, and compiles two programs instead of one. The house has many: a wall
+ * or fitting that can fade is transparent all the time, faded or not. The
+ * meshes are boxes, planes and thin sheets in one colour, for which the order
+ * of the two faces makes no visible difference.
+ *
+ * Call it before the root's materials are compiled.
+ * @returns {number} how many materials were changed
+ */
+export function drawInOnePass(THREE, root) {
+  let n = 0;
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (!m || !m.transparent || m.side !== THREE.DoubleSide || m.forceSinglePass) continue;
+      m.forceSinglePass = true;
+      n++;
+    }
+  });
+  return n;
+}
+
 // ---- Finishes ---------------------------------------------------------------
 
 /**

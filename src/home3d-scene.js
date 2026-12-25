@@ -59,7 +59,7 @@ import {
 } from './wall-finish.js';
 import {
   applyRendererSettings, createSkyRig, presetSun, applyDaylight, applyNight,
-  kelvinToHex, ROOM_LIGHT, createRoomShadowLight
+  kelvinToHex, ROOM_LIGHT, createRoomShadowLight, drawInOnePass
 } from './render-rig.js';
 import {
   makeAshyOakTexture as makeAshyOakTextureShared, makeWallRoughnessTexture as makeWallRoughnessTextureShared
@@ -3508,6 +3508,7 @@ export const Home3DScene = (() => {
       ? loadFurnitureModules(furnitureItems) : null;
 
     const { mainLights, mainMeshes, ambientLights, ambientMeshes, extraLights, extraMeshes, sun, ambLight, gndMat, wallMeshes, wallEntryById, ceilingMesh, clouds, doorByRoom, doorById, footstepsByRoom, curtainById, daylight, textureLoads, disposeWallpaperPlaceholder } = buildScene(scene, quality);
+    drawInOnePass(THREE, scene);
     {
       // The tier line, with what the tier actually built: light counts are
       // the per-pixel cost on a phone or tablet (every light, every fragment).

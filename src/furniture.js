@@ -26,6 +26,7 @@
  * scene does.
  */
 import { loadBuilders } from './furniture/registry.js';
+import { drawInOnePass } from './render-rig.js';
 import { resolvePlacement, footprintRect, pickFadeWall } from './furniture/place.js';
 import { flattenGroup, groupBuckets, buildBucketMesh, createMaterialSet, concatGeometries, isTranslucent } from './furniture/merge.js';
 
@@ -631,6 +632,7 @@ function* furnitureBuildSteps(THREE, items, builders, opts, progress) {
   if (proxyMaterial) extraDisposables.push(proxyMaterial);
   const result = { root, beauty, shadowProxies, dynamicByItemId, byId, warnings, stats, depthPrecompile,
     materials: materials.all, extraDisposables: extraDisposables.concat(materials.textures) };
+  drawInOnePass(THREE, root);
   finished = true;
   return result;
   } finally {
