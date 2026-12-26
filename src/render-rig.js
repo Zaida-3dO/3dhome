@@ -386,9 +386,12 @@ export function placeGenericRoomLights(lights, cx, frontZ) {
 
 // ---- See-through materials --------------------------------------------------
 
+// Up to this opacity (glass, sheer curtains), which face of a sheet is drawn
+// first cannot be seen.
+const FAINT_OPACITY = 0.4;
+
 /**
- * Draw the transparent, double-sided materials under `root` that write depth in
- * ONE pass.
+ * Draw the transparent, double-sided materials under `root` in ONE pass.
  *
  * By default three.js draws such a mesh twice a frame (back faces, then front
  * faces), and flips `material.side` and sets `needsUpdate` around each pass. So
@@ -398,19 +401,23 @@ export function placeGenericRoomLights(lights, cx, frontZ) {
  * meshes are boxes, planes and thin sheets in one colour, for which the order
  * of the two faces makes no visible difference.
  *
- * A material that never writes depth keeps its two passes: nothing but the
- * order hides the mesh's own far side. In one pass the ceiling slab's outer
- * edge showed through its underside, as a pale band along the tops of the walls.
+ * A material that never writes depth and is more than a faint tint keeps its two
+ * passes: nothing but the order hides the mesh's own far side. In one pass the
+ * ceiling slab's outer edge showed through its underside, as a pale band along
+ * the tops of the walls. (It is built at opacity 0 and fades in, so 0 counts as
+ * solid.) Added light looks the same in any order.
  *
  * Call it before the root's materials are compiled.
  * @returns {number} how many materials were changed
  */
 export function drawInOnePass(THREE, root) {
   let n = 0;
+  const orderShows = m => !m.depthWrite && m.blending !== THREE.AdditiveBlending &&
+    !(m.opacity > 0 && m.opacity <= FAINT_OPACITY);
   root.traverse(o => {
     if (!o.isMesh || !o.material) return;
     for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
-      if (!m || !m.transparent || m.side !== THREE.DoubleSide || !m.depthWrite || m.forceSinglePass) continue;
+      if (!m || !m.transparent || m.side !== THREE.DoubleSide || orderShows(m) || m.forceSinglePass) continue;
       m.forceSinglePass = true;
       n++;
     }

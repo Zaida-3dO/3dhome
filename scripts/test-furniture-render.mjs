@@ -1543,7 +1543,10 @@ const buildFixture = (quality, opts) => quietly(() => F.buildFurnitureSync(THREE
   const D = THREE.DoubleSide;
   [
     ['a wall that can fade', { transparent: true, side: D }, true],
-    ['the ceiling, or a pane that never writes depth', { transparent: true, side: D, depthWrite: false }, false],
+    ['the ceiling, built at opacity 0', { transparent: true, side: D, depthWrite: false, opacity: 0 }, false],
+    ['a solid sheet that never writes depth', { transparent: true, side: D, depthWrite: false }, false],
+    ['a pane of glass', { transparent: true, side: D, depthWrite: false, opacity: 0.28 }, true],
+    ['a patch of added light', { transparent: true, side: D, depthWrite: false, blending: THREE.AdditiveBlending }, true],
     ['an opaque sheet', { side: D }, false],
     ['a single-sided pane', { transparent: true }, false]
   ].forEach(([name, params, want]) => {
