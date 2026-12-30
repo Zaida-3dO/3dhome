@@ -203,6 +203,30 @@ export function setClockTime(group, date) {
   if (secondTail) secondTail.rotation.z = -secondAngle - Math.PI;
 }
 
+/** A second hand shorter than this on screen (CSS px) is too small to read. */
+export const SECOND_HAND_MIN_PX = 24;
+
+/**
+ * Must a live clock's tick redraw the scene? A render-on-demand scene pays a
+ * whole frame of the house for it, for as long as the page is open.
+ *
+ *   out of view               -> no: the next frame drawn, whatever asks for
+ *                                it, shows the hands where they are by then
+ *   the second hand readable  -> every tick
+ *   too small to read         -> only when the minute hand has moved on
+ *
+ * @param {Object} o
+ * @param {boolean} o.inView     the clock is inside the camera's view
+ * @param {number} o.handPx      the second hand's length on screen, CSS px
+ * @param {number} o.now         ms since the epoch
+ * @param {number} o.lastDrawn   when the scene last drew a frame, same clock
+ */
+export function clockTickNeedsFrame({ inView, handPx, now, lastDrawn }) {
+  if (!inView) return false;
+  if (handPx >= SECOND_HAND_MIN_PX) return true;
+  return Math.floor(now / 60000) !== Math.floor(lastDrawn / 60000);
+}
+
 /**
  * Keep a built `wall-clock` group ALWAYS showing the viewer's current local
  * time (item 059873ed): calls setClockTime() once a second via setInterval,

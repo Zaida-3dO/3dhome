@@ -384,6 +384,83 @@ export function placeGenericRoomLights(lights, cx, frontZ) {
   }
 }
 
+// ---- See-through materials --------------------------------------------------
+
+// Up to this opacity (glass, sheer curtains), which face of a sheet is drawn
+// first cannot be seen.
+const FAINT_OPACITY = 0.4;
+
+/**
+ * Draw the transparent, double-sided materials under `root` in ONE pass.
+ *
+ * By default three.js draws such a mesh twice a frame (back faces, then front
+ * faces), and flips `material.side` and sets `needsUpdate` around each pass. So
+ * every one of them costs two draws and two full program look-ups on EVERY
+ * frame, and compiles two programs instead of one. The house has many: a wall
+ * or fitting that can fade is transparent all the time, faded or not. The
+ * meshes are boxes, planes and thin sheets in one colour, for which the order
+ * of the two faces makes no visible difference.
+ *
+ * A material that never writes depth and is more than a faint tint keeps its two
+ * passes: nothing but the order hides the mesh's own far side. In one pass the
+ * ceiling slab's outer edge showed through its underside, as a pale band along
+ * the tops of the walls. (It is built at opacity 0 and fades in, so 0 counts as
+ * solid.) Added light looks the same in any order.
+ *
+ * A wall stops writing depth while it fades, so it is in that case for part of
+ * every fade: setFadePasses gives it its two passes back for as long.
+ *
+ * Call it before the root's materials are compiled, and compile with
+ * compileForFade.
+ * @returns {number} how many materials were changed
+ */
+export function drawInOnePass(THREE, root) {
+  let n = 0;
+  const orderShows = m => m.blending !== THREE.AdditiveBlending && faceOrderShows(m);
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (!m || !m.transparent || m.side !== THREE.DoubleSide || orderShows(m) || m.forceSinglePass) continue;
+      m.forceSinglePass = true;
+      m.userData.onePass = true;
+      n++;
+    }
+  });
+  return n;
+}
+
+function faceOrderShows(m) {
+  return !m.depthWrite && !(m.opacity > 0 && m.opacity <= FAINT_OPACITY);
+}
+
+/**
+ * One pass or two for a material whose opacity and depthWrite a fade has just
+ * set: two only while it is part way. A material drawInOnePass left alone is
+ * left alone here.
+ */
+export function setFadePasses(m) {
+  if (m.userData.onePass) m.forceSinglePass = !faceOrderShows(m);
+}
+
+/**
+ * renderer.compileAsync for a root that went through drawInOnePass. A wall needs
+ * its one-pass program at rest and its two-pass ones during a fade; both are
+ * built here, so that the first fade does not stop to compile.
+ */
+export function compileForFade(ren, root, camera, scene) {
+  const fading = new Set();
+  root.traverse(o => {
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
+      if (m && m.userData.onePass && m.depthWrite) fading.add(m);
+    }
+  });
+  if (!fading.size) return ren.compileAsync(root, camera, scene);
+  fading.forEach(m => { m.forceSinglePass = false; });
+  const twoPass = ren.compileAsync(root, camera, scene);
+  fading.forEach(m => { m.forceSinglePass = true; });
+  return Promise.all([twoPass, ren.compileAsync(root, camera, scene)]);
+}
+
 // ---- Finishes ---------------------------------------------------------------
 
 /**

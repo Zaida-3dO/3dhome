@@ -670,8 +670,10 @@ function addPrint(THREE, Dv, add, m) {
         const a = P[i], b = P[(i + 1) % 3];
         const nx = b[1] - a[1], ny = a[0] - b[0];
         const len = Math.hypot(nx, ny) || 1;
-        const pa = A.map(q => q[0] * nx + q[1] * ny), pb = B.map(q => q[0] * nx + q[1] * ny);
-        if (Math.min(...pa) > Math.max(...pb) + 0.2 * len || Math.min(...pb) > Math.max(...pa) + 0.2 * len) return true;
+        // Written out: this runs tens of thousands of times per bed.
+        const a0 = A[0][0] * nx + A[0][1] * ny, a1 = A[1][0] * nx + A[1][1] * ny, a2 = A[2][0] * nx + A[2][1] * ny;
+        const b0 = B[0][0] * nx + B[0][1] * ny, b1 = B[1][0] * nx + B[1][1] * ny, b2 = B[2][0] * nx + B[2][1] * ny;
+        if (Math.min(a0, a1, a2) > Math.max(b0, b1, b2) + 0.2 * len || Math.min(b0, b1, b2) > Math.max(a0, a1, a2) + 0.2 * len) return true;
       }
     }
     return false;

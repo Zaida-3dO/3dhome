@@ -1536,16 +1536,65 @@ const buildFixture = (quality, opts) => quietly(() => F.buildFurnitureSync(THREE
 
 // ---- 10c. home3d-scene.js wiring (source-pattern checks, matching the -----------------
 //      file's own established style for DOM-only code no Node test can run) -----------
+// One pass is only safe for a mesh that hides its own far side: the ceiling
+// slab never writes depth, and in one pass its outer edge showed through it.
+{
+  const { drawInOnePass } = await imp('src/render-rig.js');
+  const D = THREE.DoubleSide;
+  [
+    ['a wall that can fade', { transparent: true, side: D }, true],
+    ['the ceiling, built at opacity 0', { transparent: true, side: D, depthWrite: false, opacity: 0 }, false],
+    ['a solid sheet that never writes depth', { transparent: true, side: D, depthWrite: false }, false],
+    ['a pane of glass', { transparent: true, side: D, depthWrite: false, opacity: 0.28 }, true],
+    ['a patch of added light', { transparent: true, side: D, depthWrite: false, blending: THREE.AdditiveBlending }, true],
+    ['an opaque sheet', { side: D }, false],
+    ['a single-sided pane', { transparent: true }, false]
+  ].forEach(([name, params, want]) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial(params));
+    const n = drawInOnePass(THREE, mesh);
+    check('one pass, ' + name + ': ' + want, mesh.material.forceSinglePass === want && n === (want ? 1 : 0));
+  });
+
+  // A fading wall stops writing depth, so part way it needs both passes: in
+  // one, lit window reveals behind it shone through brighter.
+  const { setFadePasses, compileForFade } = await imp('src/render-rig.js');
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ transparent: true, side: D }));
+  const ceiling = new THREE.Mesh(wall.geometry, new THREE.MeshStandardMaterial({ transparent: true, side: D, depthWrite: false, opacity: 0 }));
+  drawInOnePass(THREE, wall); drawInOnePass(THREE, ceiling);
+  const passes = (m, opacity) => {
+    m.opacity = opacity; m.depthWrite = F.wallFadeDepthWrite(opacity, 1, true);
+    setFadePasses(m); return m.forceSinglePass ? 1 : 2;
+  };
+  check('a wall takes two passes only part way through a fade',
+    [1, 0.95, 0.7, 0.45, 0.3, 0.05, 1].map(o => passes(wall.material, o)).join() === '1,2,2,2,1,1,1');
+  check('the ceiling keeps two whatever its opacity', [0, 0.5, 1].every(o => passes(ceiling.material, o) === 2));
+  const root = new THREE.Group(); root.add(wall, ceiling);
+  const built = [];
+  await compileForFade({ compileAsync: () => { built.push(wall.material.forceSinglePass); return Promise.resolve(); } }, root);
+  check('both of a wall\'s program sets are built before the first frame, ending on one pass',
+    built.join() === 'false,true' && wall.material.forceSinglePass === true);
+}
+
 {
   const src = fs.readFileSync(path.join(root, 'src/home3d-scene.js'), 'utf8');
   check('the scene imports startLiveClock from wall-clock.js',
-    /import\s*\{\s*startLiveClock\s*\}\s*from\s*'\.\/furniture\/wall-clock\.js'/.test(src));
+    /import\s*\{\s*startLiveClock,\s*clockTickNeedsFrame\s*\}\s*from\s*'\.\/furniture\/wall-clock\.js'/.test(src));
   check('the scene starts a live clock for every wall-clock item on attach',
     /type\s*[!=]==\s*'wall-clock'/.test(src) && /startLiveClock\(/.test(src));
   check('the scene looks up the item\'s dynamic group (dynamicByItemId) rather than a bucket',
     /dynamicByItemId/.test(src));
-  check('a tick requests a single repaint (requestRender), not a sustained wake()',
-    /onTick:\s*\(\)\s*=>\s*requestRender\(\)/.test(src));
+  check('a tick requests a single repaint (requestRender), not a sustained wake(), and only when it shows',
+    /onTick:\s*\(\)\s*=>\s*onClockTick\(dyn\.group\)/.test(src) && /if \(clockTickNeedsFrame\([^;]*\)\) requestRender\(\);/.test(src));
+  const { clockTickNeedsFrame: due, SECOND_HAND_MIN_PX: MIN } = await imp('src/furniture/wall-clock.js');
+  const at = 600000; // on a minute
+  [
+    ['out of view: never, not even on the minute', false, 500, at, at - 1000, false],
+    ['readable: every second', true, MIN, at + 5000, at + 4000, true],
+    ['too small: not within the minute', true, MIN - 1, at + 5000, at + 4000, false],
+    ['too small: when the minute turns', true, MIN - 1, at, at - 1000, true],
+    ['too small: once per minute, however late the tick', true, MIN - 1, at + 1000, at, false]
+  ].forEach(([name, inView, handPx, now, lastDrawn, want]) =>
+    check('clock tick, ' + name, due({ inView, handPx, now, lastDrawn }) === want));
   // F3 (code review, item 059873ed, round 2): the round-3 fix for this was
   // itself not anchored to the start of the line, so `// stopLiveClocks();`
   // and `if (false) stopLiveClocks();` both still matched the "call

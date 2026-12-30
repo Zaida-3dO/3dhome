@@ -26,6 +26,7 @@
  * scene does.
  */
 import { loadBuilders } from './furniture/registry.js';
+import { drawInOnePass, compileForFade } from './render-rig.js';
 import { resolvePlacement, footprintRect, pickFadeWall } from './furniture/place.js';
 import { flattenGroup, groupBuckets, buildBucketMesh, createMaterialSet, concatGeometries, isTranslucent } from './furniture/merge.js';
 
@@ -631,6 +632,7 @@ function* furnitureBuildSteps(THREE, items, builders, opts, progress) {
   if (proxyMaterial) extraDisposables.push(proxyMaterial);
   const result = { root, beauty, shadowProxies, dynamicByItemId, byId, warnings, stats, depthPrecompile,
     materials: materials.all, extraDisposables: extraDisposables.concat(materials.textures) };
+  drawInOnePass(THREE, root);
   finished = true;
   return result;
   } finally {
@@ -778,7 +780,7 @@ export function scheduleFurnitureAttach(ctx) {
       ren.shadowMap.enabled = ctx.wantShadows;
       let compiled;
       if (typeof ren.compileAsync === 'function') {
-        const jobs = [Promise.resolve().then(() => ren.compileAsync(result.root, ctx.camera, ctx.scene))];
+        const jobs = [Promise.resolve().then(() => compileForFade(ren, result.root, ctx.camera, ctx.scene))];
         if (result.depthPrecompile && ctx.wantShadows && typeof ctx.makeRenderTarget === 'function') {
           jobs.push(Promise.resolve().then(() => {
             const prev = ren.getRenderTarget();

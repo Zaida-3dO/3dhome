@@ -456,7 +456,8 @@ const W = A.WINDOW;
   // scene takes the cap (and the block, strike and lock) from it.
   check('scene: the stored DPR cap, block, strike and lock come from resolveStart',
     /const loadStart = resolveStart\(\{ stored, pin: manualLevel,/.test(src) && /const storedCap = loadStart\.dprCap;/.test(src) &&
-    /blocked: loadStart\.blocked,/.test(src) && /strike: loadStart\.strike,/.test(src) && /locked: loadStart\.locked\s*\}\);/.test(src));
+    /blocked: loadStart\.blocked,/.test(src) && /strike: loadStart\.strike,/.test(src) && /locked: loadStart\.locked,/.test(src) &&
+    /settledRatio: loadStart\.settledRatio\s*\}\);/.test(src) && /settled: !!loadStart\.settledRatio,/.test(src));
   check('scene: the manual pin is read only when ?tier=, the diagnostics level and the preview leave the build open',
     /const pinAllowed = !tierInfo\.overridden && !levelPinned && !autoRotate;/.test(src) &&
     /const manualLevel = pinAllowed \? loadPin\(qStorage, qPinKey, maxLevel\) : null;/.test(src) &&
@@ -725,6 +726,32 @@ const W = A.WINDOW;
   check('resolveStart: a cap or strike learnt at another level is dropped', e.level === 2 && e.dprCap === null && e.strike === null, e);
   check('resolveStart: nothing stored -> the default', A.resolveStart({ stored: null, pin: null, defaultLevel: 4, wall: 0 }).level === 4);
   check('resolveStart: pin 0 (Low) is a pin, not "nothing"', A.resolveStart({ stored, pin: 0, defaultLevel: 1, wall: 0 }).level === 0);
+
+  // A recent measurement at this level stands in for a new one.
+  const day = A.SETTLED_MS, measured = { level: 3, dpr: 1.75, p95: 14, at: 1000 };
+  [
+    ['an hour old', {}, {}, 1000 + 3600e3, 1.75],
+    ['a day old: measure again', {}, {}, 1000 + day, null],
+    ['from the future (a clock change)', {}, {}, 0, null],
+    ['another level', { level: 2 }, {}, 2000, null],
+    ['never actually measured (p95 null)', { settled: Object.assign({}, measured, { p95: null }) }, {}, 2000, null],
+    ['a strike is waiting for its answer', { strike: { level: 3, at: 10 } }, {}, 2000, null],
+    ['a manual level', {}, { pin: 3 }, 2000, null],
+    ['an old record without one', { settled: null }, {}, 2000, null]
+  ].forEach(([name, rec, opt, wall, want]) => {
+    const r = A.resolveStart(Object.assign({ stored: Object.assign({}, stored, { strike: null, settled: measured }, rec), pin: null, defaultLevel: 1, wall }, opt));
+    check('settled: ' + name, r.settledRatio === want, r);
+  });
+  check('settled: the controller starts at that ratio, never past a stored cap',
+    tabletController({ level: 3, settledRatio: 1.75 }).ceiling === 1.75 && tabletController({ level: 3, settledRatio: 2, dprCap: 1.5 }).ceiling === 1.5);
+  {
+    const sched = settled => A.createProbeScheduler({ enabled: true, settled, probeMs: 4000, maxProbes: 6, budgetMs: 20000, warmupMs: 900,
+      maintEveryMs: 180000, maintMs: 2500, maintActiveMs: 60000, unmeasuredJumpMs: 8000, throttled: () => false, throttleNoted: () => false,
+      jumpToStart: () => null, applyJump() {}, furnitureBusy: () => false, onSettled() {} });
+    const drawn = (p, from, to, touchAt) => { let n = 0; for (let t = from; t < to; t += 100) if (p.tick(t, t === touchAt)) n++; return n; };
+    check('settled: no frame is forced after the load (and one is, without it)', drawn(sched(true), 1, 30001) === 0 && drawn(sched(false), 1, 30001) > 0);
+    check('settled: the in-use probe still runs', drawn(sched(true), 1, 260001, 200001) > 0);
+  }
 
   // recordFor
   const ctl = tabletController({ level: 2 });
